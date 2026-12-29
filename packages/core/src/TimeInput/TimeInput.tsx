@@ -560,6 +560,8 @@ function TimeField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
+  const isNativeEffectivelyDisabled =
+    isDisabled || (usesNativeTimePicker && isLoading);
   // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
@@ -658,6 +660,9 @@ function TimeField({
   // Unified change handler that fires both onChange and changeAction
   const fireChange = useCallback(
     (newValue: ISOTimeString | undefined) => {
+      if (usesNativeTimePicker && isLoading) {
+        return;
+      }
       onChange?.(newValue);
       if (changeAction) {
         startTransition(async () => {
@@ -666,7 +671,14 @@ function TimeField({
         });
       }
     },
-    [onChange, changeAction, startTransition, setOptimisticValue],
+    [
+      onChange,
+      changeAction,
+      startTransition,
+      setOptimisticValue,
+      usesNativeTimePicker,
+      isLoading,
+    ],
   );
 
   // Display value: pending input if typing, otherwise formatted value
@@ -712,7 +724,7 @@ function TimeField({
   // Handle keyboard navigation on input
   // Enter in a focused disabled field would submit a surrounding form (FR2).
   const preventDisabledEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (isDisabled && e.key === 'Enter') {
+    if (isNativeEffectivelyDisabled && e.key === 'Enter') {
       e.preventDefault();
     }
   };
@@ -879,7 +891,7 @@ function TimeField({
           min={min}
           max={max}
           hourFormat={hourFormat}
-          isEffectivelyDisabled={isDisabled}
+          isEffectivelyDisabled={isDisabled || isLoading}
           isFocusableDisabled
           isEffectivelyRequired={isEffectivelyRequired}
           isBusy={isBusy}
@@ -895,7 +907,7 @@ function TimeField({
             onFocus: onFocusProp,
             onBlur: onBlurProp,
             onKeyDown: chainEventHandlers(preventDisabledEnter, onKeyDownProp),
-            onClick: isDisabled ? undefined : controlProps.onClick,
+            onClick: isDisabled || isLoading ? undefined : controlProps.onClick,
           }}
         />
       ) : (
@@ -972,7 +984,7 @@ function TimeField({
         </>
       )}
       {isBusy && <Spinner size="sm" aria-hidden="true" />}
-      {hasClear && optimisticValue && !isDisabled && (
+      {hasClear && optimisticValue && !isNativeEffectivelyDisabled && (
         <InputClearButton
           label={t('@astryx.timeInput.clearLabel', {label})}
           onClick={handleClear}

@@ -209,6 +209,42 @@ describe('TimeInput nativePicker', () => {
     expect(input).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('disables native interaction when isLoading is explicitly true', () => {
+    const onChange = vi.fn();
+    const showPicker = vi.fn();
+    render(
+      <TimeInput
+        label="Start time"
+        presentation="native"
+        isLoading
+        hasClear
+        value={'09:00' as ISOTimeString}
+        onChange={onChange}
+      />,
+    );
+    const input = getNativeTimeInput() as HTMLInputElement & {
+      showPicker?: () => void;
+    };
+    input.showPicker = showPicker;
+    const button = screen.getByRole('button', {name: /open .*picker/i});
+
+    expect(input).toHaveAttribute('aria-busy', 'true');
+    expect(input).toHaveAttribute('aria-disabled', 'true');
+    expect(input).toHaveAttribute('readonly');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      screen.queryByRole('button', {name: /clear/i}),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+    fireEvent.change(input, {target: {value: '10:00'}});
+    const enterNotPrevented = fireEvent.keyDown(input, {key: 'Enter'});
+
+    expect(showPicker).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(enterNotPrevented).toBe(false);
+  });
+
   it('preserves grouped accessible names and descriptions', () => {
     stubPointer(true);
     render(
